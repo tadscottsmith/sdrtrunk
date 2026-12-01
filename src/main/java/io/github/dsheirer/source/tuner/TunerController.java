@@ -665,10 +665,15 @@ public abstract class TunerController implements Tunable, ISourceEventProcessor,
     public void addBufferListener(Listener<INativeBuffer> listener)
     {
         mBufferListenerLock.lock();
-
         try
         {
+            boolean wasIdle = !mNativeBufferBroadcaster.hasListeners();
             mNativeBufferBroadcaster.addListener(listener);
+
+            if(wasIdle)
+            {
+                resetSampleDropMonitor();
+            }
         }
         finally
         {
@@ -683,10 +688,14 @@ public abstract class TunerController implements Tunable, ISourceEventProcessor,
     public void removeBufferListener(Listener<INativeBuffer> listener)
     {
         mBufferListenerLock.lock();
-
         try
         {
             mNativeBufferBroadcaster.removeListener(listener);
+
+            if(!mNativeBufferBroadcaster.hasListeners())
+            {
+                resetSampleDropMonitor();
+            }
         }
         finally
         {
@@ -746,6 +755,18 @@ public abstract class TunerController implements Tunable, ISourceEventProcessor,
     public void receive(INativeBuffer nativeBuffer)
     {
         broadcast(nativeBuffer);
+    }
+
+    /**
+     * Restarts dropped-sample detection.  Subclasses that stop/start their sample stream outside of
+     * the buffer listener lifecycle should call this when they do.
+     */
+    protected void resetSampleDropMonitor()
+    {
+        if(mSampleDropMonitor != null)
+        {
+            mSampleDropMonitor.reset();
+        }
     }
 
     /**

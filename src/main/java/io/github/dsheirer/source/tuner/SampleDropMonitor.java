@@ -62,6 +62,7 @@ public class SampleDropMonitor
     private final DoubleSupplier mSampleRateSupplier;
     private final Supplier<String> mTunerNameSupplier;
     private boolean mStarted = false;
+    private boolean mResetRequested = false;
     private long mWindowStart;
     private long mLastBuffer;
     private long mLastLog;
@@ -94,6 +95,15 @@ public class SampleDropMonitor
     }
 
     /**
+     * Requests that detection restart with the next buffer.  Invoked when the tuner's sample stream
+     * stops or starts, so the idle gap between streams isn't counted as dropped samples.  Thread-safe.
+     */
+    public void reset()
+    {
+        mResetRequested = true;
+    }
+    
+    /**
      * Processes a buffer of samples received from the tuner.
      * @param sampleCount number of (complex) samples in the buffer.
      */
@@ -109,8 +119,9 @@ public class SampleDropMonitor
      */
     void process(int sampleCount, long now)
     {
-        if(!mStarted || now - mLastBuffer > RESTART_GAP_NANOS)
+        if(!mStarted || now - mLastBuffer > RESTART_GAP_NANOS || mResetRequested)
         {
+            mResetRequested = false;
             restart(now);
             return;
         }
